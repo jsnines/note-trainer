@@ -86,6 +86,28 @@
     all: "Everything in first position (naturals, sharps, B♭, E♭)"
   };
 
+  // Key signatures for the major-key note sets: which letters are sharp or flat in the key
+  var KEY_SIGS = {
+    gmajor: { acc: "sharp", letters: ["F"] },
+    dmajor: { acc: "sharp", letters: ["F", "C"] },
+    amajor: { acc: "sharp", letters: ["F", "C", "G"] },
+    fmajor: { acc: "flat", letters: ["B"] }
+  };
+  // Where each sharp or flat of a key signature is written on each clef (in order)
+  var KEYSIG_SPOTS = {
+    treble: { sharp: ["F5", "C5", "G5", "D5", "A4"], flat: ["B4", "E5"] },
+    alto: { sharp: ["F4", "C4", "G4", "D4", "A3"], flat: ["B3", "E4"] },
+    bass: { sharp: ["F3", "C3", "G3", "D3", "A2"], flat: ["B2", "E3"] }
+  };
+  var SHOW_LABELS = { mix: "A mix of key signatures and accidentals", key: "Key signature", acc: "Accidentals" };
+  var ACC_SIGN = { sharp: "♯", flat: "♭", natural: "♮" };
+
+  function posOf(id) {   // staff position of a note name like "F5" (0 = bottom line)
+    return (+id.slice(-1)) * 7 + LETTER_ORDER.indexOf(id[0]) - CLEF_BOTTOM[inst.clef];
+  }
+  // With this key signature showing, what does a plain note on this letter mean?
+  function keyAccFor(ks, letter) { return ks && ks.letters.indexOf(letter) !== -1 ? ks.acc : "natural"; }
+
   function makeNote(id) {
     var m = id.match(/^([A-G])([#b]?)(\d)$/);
     var n = {
@@ -190,7 +212,17 @@
       '</g>';
   }
 
-  function staffSVG(note) {
+  function drawNatural(x, y) {
+    return '<g stroke="#1f2430" stroke-linecap="butt">' +
+      '<line x1="' + (x - 4) + '" y1="' + (y - 14) + '" x2="' + (x - 4) + '" y2="' + (y + 6) + '" stroke-width="1.8"/>' +
+      '<line x1="' + (x + 4) + '" y1="' + (y - 6) + '" x2="' + (x + 4) + '" y2="' + (y + 14) + '" stroke-width="1.8"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + (y - 1.5) + '" x2="' + (x + 4) + '" y2="' + (y - 4.5) + '" stroke-width="3.6"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + (y + 4.5) + '" x2="' + (x + 4) + '" y2="' + (y + 1.5) + '" stroke-width="3.6"/>' +
+      '</g>';
+  }
+
+  // ks: the key signature to show (from KEY_SIGS), or nothing to write the accidental by the note
+  function staffSVG(note, ks) {
     var W = 360, H = 210, x = 230;
     var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A note on the ' + inst.clef + ' clef staff">';
     out += '<rect width="' + W + '" height="' + H + '" fill="#fff"/>';
@@ -200,15 +232,23 @@
     }
     out += '<line x1="14" y1="' + yOf(8) + '" x2="14" y2="' + yOf(0) + '" stroke="#1f2430" stroke-width="1.6"/>';
     out += CLEFS[inst.clef];
+    if (ks) {
+      KEYSIG_SPOTS[inst.clef][ks.acc].slice(0, ks.letters.length).forEach(function (id, i) {
+        var kx = 102 + i * 15, ky = yOf(posOf(id));
+        out += ks.acc === "sharp" ? drawSharp(kx, ky) : drawFlat(kx, ky);
+      });
+    }
     if (!note) return out + '</svg>';
 
     var p = note.pos, y = yOf(p), q;
     // ledger lines
     for (q = -2; q >= p; q -= 2) out += '<line x1="' + (x - 17) + '" y1="' + yOf(q) + '" x2="' + (x + 17) + '" y2="' + yOf(q) + '" stroke="#1f2430" stroke-width="1.6"/>';
     for (q = 10; q <= p; q += 2) out += '<line x1="' + (x - 17) + '" y1="' + yOf(q) + '" x2="' + (x + 17) + '" y2="' + yOf(q) + '" stroke="#1f2430" stroke-width="1.6"/>';
-    // accidental
-    if (note.acc === "sharp") out += drawSharp(x - 28, y);
-    if (note.acc === "flat") out += drawFlat(x - 26, y);
+    // accidental: always without a key signature; with one, only when the note differs from the key
+    var shown = ks ? (note.acc === keyAccFor(ks, note.letter) ? null : note.acc) : (note.acc === "natural" ? null : note.acc);
+    if (shown === "sharp") out += drawSharp(x - 28, y);
+    if (shown === "flat") out += drawFlat(x - 26, y);
+    if (shown === "natural") out += drawNatural(x - 26, y);
     // stem (up below the middle line, down from the middle line up)
     if (p < 4) out += '<line x1="' + (x + 8.2) + '" y1="' + (y - 2) + '" x2="' + (x + 8.2) + '" y2="' + (y - 50) + '" stroke="#1f2430" stroke-width="1.8"/>';
     else out += '<line x1="' + (x - 8.2) + '" y1="' + (y + 2) + '" x2="' + (x - 8.2) + '" y2="' + (y + 50) + '" stroke="#1f2430" stroke-width="1.8"/>';
@@ -420,7 +460,22 @@
     var count = +document.querySelector('input[name="count"]:checked').value;
     var strings = Array.prototype.filter.call(document.querySelectorAll("#stringPicks input"), function (i) { return i.checked; })
       .map(function (i) { return i.value; });
-    return { set: set, count: count, strings: strings };
+    var showWith = document.querySelector('input[name="show"]:checked').value;
+    return { set: set, count: count, strings: strings, show: showWith };
+  }
+
+  // Should this question show the key signature? (only for the major-key sets)
+  function pickKeySig() {
+    var st = state.lastSettings, ks = KEY_SIGS[st.set];
+    if (!ks || st.show === "acc") return null;
+    if (st.show === "key") return ks;
+    return Math.random() < 0.5 ? ks : null;
+  }
+
+  function showText(st) {
+    if (st.set === "cmajor") return "No sharps or flats in C Major";
+    if (!KEY_SIGS[st.set]) return "Accidentals (this note set has no single key signature)";
+    return SHOW_LABELS[st.show];
   }
 
   function poolFor(settings) {
@@ -453,7 +508,8 @@
     state.current = nextNote();
     state.answered = false;
     state.pick = { letter: null, acc: "natural", string: null, finger: null };
-    $("staff").innerHTML = staffSVG(state.current);
+    state.keySig = pickKeySig();
+    $("staff").innerHTML = staffSVG(state.current, state.keySig);
     $("qLabel").textContent = "Question " + (state.index + 1);
     $("feedback").className = "hidden";
     $("feedback").innerHTML = "";
@@ -528,9 +584,19 @@
     });
     var altTxt = alt.length ? '<p class="hint" style="margin-top:6px">You can also play this note with ' + alt.join(" or ") + ".</p>" : "";
 
+    // Point to the key signature when it decided the note's name
+    var keyTxt = "", ks = state.keySig;
+    if (ks && ks.letters.indexOf(n.letter) !== -1) {
+      var keyName = n.letter + ACC_SIGN[ks.acc];
+      keyTxt = n.acc === ks.acc
+        ? "Look at the key signature: it has <b>" + keyName + "</b>, so every " + n.letter + " is " + keyName + "."
+        : "The natural sign (♮) cancels the key signature's <b>" + keyName + "</b>, so this note is " + n.letter + ".";
+      keyTxt = '<p style="margin:8px 0 0">🔑 ' + keyTxt + "</p>";
+    }
+
     var fb = $("feedback");
     fb.className = "feedback " + (allOk ? "ok" : "no");
-    fb.innerHTML = "<div><div class='big'>" + head + "</div><div>" + detail + "</div>" + list + altTxt + "</div>" + fingerboardSVG(way);
+    fb.innerHTML = "<div><div class='big'>" + head + "</div><div>" + detail + "</div>" + list + keyTxt + altTxt + "</div>" + fingerboardSVG(way);
 
     var last = state.total && state.index + 1 >= state.total;
     $("checkBtn").textContent = last ? "See results ▶" : "Next note ▶";
@@ -612,7 +678,8 @@
       chips.push({ t: t, x: cx, y: cy, w: w });
       cx += w + GAP;
     });
-    var MISSED_Y = 800;
+    var SY = 31;           // shift for the "Sharps & flats" settings row
+    var MISSED_Y = 800 + SY;
     var chipsBottom = MISSED_Y + (chips.length ? cy + CH : 30);
     var H = chipsBottom + 70;
 
@@ -647,6 +714,7 @@
     var rows = [
       ["Instrument", inst.name + " (" + CLEF_NAMES[inst.clef] + ")"],
       ["Notes", SET_LABELS[st.set]],
+      ["Sharps & flats", showText(st)],
       ["Strings", st.strings.join(", ") + (allStrings ? "  (all strings)" : "")],
       ["Questions", String(st.count)],
       ["Sound after answer", $("soundOn").checked ? "On" : "Off"]
@@ -656,34 +724,34 @@
       ctx.fillStyle = "#5d6475"; font(18, 600); ctx.fillText(r[0], P, y);
       ctx.fillStyle = "#1f2430"; font(18, 400); ctx.fillText(r[1], P + 200, y);
     });
-    divider(470);
+    divider(470 + SY);
 
     // Score
-    label("Score", 506);
+    label("Score", 506 + SY);
     var total = pct(s.right.all, n);
-    ctx.fillStyle = "#7a3b1d"; font(72, 800); ctx.fillText(total + "%", P, 586);
+    ctx.fillStyle = "#7a3b1d"; font(72, 800); ctx.fillText(total + "%", P, 586 + SY);
     var tx = P + 230;
     ctx.fillStyle = "#1f2430"; font(20, 400);
-    ctx.fillText("All 3 parts right on " + s.right.all + " of " + n + " notes", tx, 540);
-    ctx.fillText("Best streak: " + s.best, tx, 570);
+    ctx.fillText("All 3 parts right on " + s.right.all + " of " + n + " notes", tx, 540 + SY);
+    ctx.fillText("Best streak: " + s.best, tx, 570 + SY);
     if (s.total && n < s.total) {
       ctx.fillStyle = "#b3261e"; font(18, 700);
-      ctx.fillText("Ended early: answered " + n + " of " + s.total + " questions", tx, 600);
+      ctx.fillText("Ended early: answered " + n + " of " + s.total + " questions", tx, 600 + SY);
     }
 
     var bars = [["Note names", s.right.name], ["Strings", s.right.string], ["Fingers", s.right.finger]];
     bars.forEach(function (b, i) {
-      var y = 640 + i * 36, v = pct(b[1], n), bx = P + 140, bw = W - P - 70 - bx;
+      var y = 640 + SY + i * 36, v = pct(b[1], n), bx = P + 140, bw = W - P - 70 - bx;
       ctx.fillStyle = "#1f2430"; font(18, 600); ctx.textAlign = "left"; ctx.fillText(b[0], P, y + 6);
       ctx.fillStyle = "#ece8df"; roundRect(ctx, bx, y - 8, bw, 16, 8); ctx.fill();
       if (v > 0) { ctx.fillStyle = "#7a3b1d"; roundRect(ctx, bx, y - 8, Math.max(16, bw * v / 100), 16, 8); ctx.fill(); }
       ctx.fillStyle = "#1f2430"; ctx.textAlign = "right"; ctx.fillText(v + "%", W - P, y + 6);
       ctx.textAlign = "left";
     });
-    divider(740);
+    divider(740 + SY);
 
     // Notes to practice
-    label("Notes to practice", 776);
+    label("Notes to practice", 776 + SY);
     if (!chips.length) {
       ctx.fillStyle = "#1e7a3c"; font(19, 700); ctx.fillText("None. Every note was right!", P, MISSED_Y + 22);
     }
