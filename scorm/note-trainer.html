@@ -62,7 +62,10 @@
   .opt:hover { background: #f7f5f0; }
   .opt input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
   .opt small { display: block; color: var(--muted); font-size: 14px; }
-  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+  .keypicks { margin: 0 0 6px 40px; }
+  .keypicks .chk { padding: 6px 10px; }
+  .keypicks small { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .keypicks.dim { opacity: .45; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .chk { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 2px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 600; }
   .chk input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -160,31 +163,19 @@
     <div class="setup-grid">
       <div>
         <h3>2. Which notes?</h3>
-        <div class="keys">
-          <label class="opt"><input type="radio" name="set" value="cmajor">
-            <span>C Major<small>No sharps or flats</small></span></label>
-          <label class="opt"><input type="radio" name="set" value="gmajor">
-            <span>G Major<small>F♯</small></span></label>
-          <label class="opt"><input type="radio" name="set" value="dmajor" checked>
-            <span>D Major<small>F♯, C♯</small></span></label>
-          <label class="opt"><input type="radio" name="set" value="amajor">
-            <span>A Major<small>F♯, C♯, G♯</small></span></label>
-          <label class="opt"><input type="radio" name="set" value="fmajor">
-            <span>F Major<small>B♭</small></span></label>
+        <label class="opt"><input type="radio" name="set" value="keys" checked>
+          <span>Major keys<small>Pick one or more. The key signature is always shown, and sometimes a natural sign (♮) is thrown in.</small></span></label>
+        <div class="row keypicks" id="keyPicks">
+          <label class="chk"><input type="checkbox" value="cmajor"> C Major</label>
+          <label class="chk"><input type="checkbox" value="gmajor"> G Major <small>F♯</small></label>
+          <label class="chk"><input type="checkbox" value="dmajor" checked> D Major <small>F♯ C♯</small></label>
+          <label class="chk"><input type="checkbox" value="amajor"> A Major <small>F♯ C♯ G♯</small></label>
+          <label class="chk"><input type="checkbox" value="fmajor"> F Major <small>B♭</small></label>
         </div>
         <label class="opt"><input type="radio" name="set" value="sharps">
-          <span>Naturals + sharps<small>Adds F♯, C♯, G♯, D♯</small></span></label>
+          <span>Naturals + sharps<small>Adds F♯, C♯, G♯, D♯, written next to the note</small></span></label>
         <label class="opt"><input type="radio" name="set" value="all">
-          <span>Everything in first position<small>Naturals, sharps, and flats (B♭, E♭)</small></span></label>
-
-        <h3 style="margin-top:14px">Show sharps &amp; flats with…</h3>
-        <label class="opt"><input type="radio" name="show" value="mix" checked>
-          <span>A mix of both<small>Sometimes a key signature, sometimes a sharp or flat next to the note</small></span></label>
-        <label class="opt"><input type="radio" name="show" value="key">
-          <span>Key signature<small>Sharps and flats shown at the start of the staff</small></span></label>
-        <label class="opt"><input type="radio" name="show" value="acc">
-          <span>Accidentals<small>Sharps and flats shown next to the note</small></span></label>
-        <p class="hint" style="margin:2px 10px 0">Key signatures are used with the G, D, A and F Major sets.</p>
+          <span>Everything in first position<small>Naturals, sharps, and flats (B♭, E♭), with a mix of key signatures and sharps/flats next to the note</small></span></label>
       </div>
       <div>
         <h3>3. Which strings?</h3>

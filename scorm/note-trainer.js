@@ -88,18 +88,21 @@
 
   // Key signatures for the major-key note sets: which letters are sharp or flat in the key
   var KEY_SIGS = {
-    gmajor: { acc: "sharp", letters: ["F"] },
-    dmajor: { acc: "sharp", letters: ["F", "C"] },
-    amajor: { acc: "sharp", letters: ["F", "C", "G"] },
-    fmajor: { acc: "flat", letters: ["B"] }
+    gmajor: { name: "G Major", acc: "sharp", letters: ["F"] },
+    dmajor: { name: "D Major", acc: "sharp", letters: ["F", "C"] },
+    amajor: { name: "A Major", acc: "sharp", letters: ["F", "C", "G"] },
+    fmajor: { name: "F Major", acc: "flat", letters: ["B"] }
   };
+  var KEY_ORDER = ["cmajor", "gmajor", "dmajor", "amajor", "fmajor"];
+  var KEY_NAMES = { cmajor: "C Major", gmajor: "G Major", dmajor: "D Major", amajor: "A Major", fmajor: "F Major" };
+  var NATURAL_CHANCE = 0.2;   // in key practice, how often a natural-sign note is thrown in
+  var MIX_KEY_CHANCE = 0.5;   // in "Everything", how often a key signature is shown
   // Where each sharp or flat of a key signature is written on each clef (in order)
   var KEYSIG_SPOTS = {
     treble: { sharp: ["F5", "C5", "G5", "D5", "A4"], flat: ["B4", "E5"] },
     alto: { sharp: ["F4", "C4", "G4", "D4", "A3"], flat: ["B3", "E4"] },
     bass: { sharp: ["F3", "C3", "G3", "D3", "A2"], flat: ["B2", "E3"] }
   };
-  var SHOW_LABELS = { mix: "A mix of key signatures and accidentals", key: "Key signature", acc: "Accidentals" };
   var ACC_SIGN = { sharp: "♯", flat: "♭", natural: "♮" };
 
   function posOf(id) {   // staff position of a note name like "F5" (0 = bottom line)
@@ -332,7 +335,7 @@
   function nextNote() {
     if (!state.deck.length) {
       state.deck = shuffle(state.pool.slice());
-      if (state.current && state.deck.length > 1 && state.deck[0].id === state.current.id) state.deck.push(state.deck.shift());
+      if (state.current && state.deck.length > 1 && state.deck[0].n.id === state.current.id) state.deck.push(state.deck.shift());
     }
     return state.deck.shift();
   }
@@ -433,7 +436,7 @@
     state.student = null;
     $("studentName").value = "";
     $("nameWarn").textContent = "";
-    $("nameSummary").textContent = inst.name + " · " + SET_LABELS[st.set] + " · " + st.count + " questions";
+    $("nameSummary").textContent = inst.name + " · " + setText(st) + " · " + st.count + " questions";
     show("nameScreen");
     window.scrollTo(0, 0);
     $("studentName").focus();
@@ -460,28 +463,45 @@
     var count = +document.querySelector('input[name="count"]:checked').value;
     var strings = Array.prototype.filter.call(document.querySelectorAll("#stringPicks input"), function (i) { return i.checked; })
       .map(function (i) { return i.value; });
-    var showWith = document.querySelector('input[name="show"]:checked').value;
-    return { set: set, count: count, strings: strings, show: showWith };
+    var keys = Array.prototype.filter.call(document.querySelectorAll("#keyPicks input"), function (i) { return i.checked; })
+      .map(function (i) { return i.value; });
+    return { set: set, keys: keys, count: count, strings: strings };
   }
 
-  // Should this question show the key signature? (only for the major-key sets)
-  function pickKeySig() {
-    var st = state.lastSettings, ks = KEY_SIGS[st.set];
-    if (!ks || st.show === "acc") return null;
-    if (st.show === "key") return ks;
-    return Math.random() < 0.5 ? ks : null;
+  // What the "Notes" line says on the name screen and the report
+  function setText(st) {
+    if (st.set !== "keys") return SET_LABELS[st.set];
+    return st.keys.map(function (k) { return KEY_NAMES[k]; }).join(", ");
   }
-
+  // What the report says about key signatures and accidentals
   function showText(st) {
-    if (st.set === "cmajor") return "No sharps or flats in C Major";
-    if (!KEY_SIGS[st.set]) return "Accidentals (this note set has no single key signature)";
-    return SHOW_LABELS[st.show];
+    if (st.set === "sharps") return "Accidentals next to the note (no key signature)";
+    if (st.set === "all") return "Mix of key signatures (G, D, A, F Major) and accidentals";
+    if (st.keys.length === 1 && st.keys[0] === "cmajor") return "No key signature in C Major";
+    return "Key signature always shown, with some natural signs";
   }
 
+  function onStrings(settings) {
+    return function (n) { return n.ways.some(function (w) { return settings.strings.indexOf(w.string) !== -1; }); };
+  }
+
+  // The questions to draw from. Each item is a note plus how to show its sharps and flats:
+  // ks = a key signature, null (accidentals only), or "mix" (decided per question in "Everything")
   function poolFor(settings) {
-    return notesFor(settings.set).filter(function (n) {
-      return n.ways.some(function (w) { return settings.strings.indexOf(w.string) !== -1; });
-    });
+    var fits = onStrings(settings), pool = [];
+    if (settings.set === "keys") {
+      state.naturals = {};
+      settings.keys.forEach(function (k) {
+        var ks = KEY_SIGS[k] || null;
+        notesFor(k).filter(fits).forEach(function (n) { pool.push({ n: n, ks: ks, key: k }); });
+        // natural notes this key would normally sharpen or flatten (e.g. C natural in D Major)
+        state.naturals[k] = ks ? notesFor("cmajor").filter(fits).filter(function (n) { return ks.letters.indexOf(n.letter) !== -1; }) : [];
+      });
+      return pool;
+    }
+    var how = settings.set === "all" ? "mix" : null;
+    notesFor(settings.set).filter(fits).forEach(function (n) { pool.push({ n: n, ks: how, key: null }); });
+    return pool;
   }
 
   function startQuiz(pool, count) {
@@ -505,10 +525,18 @@
   }
 
   function loadQuestion() {
-    state.current = nextNote();
+    var item = nextNote(), n = item.n, ks = item.ks;
+    if (ks === "mix") {
+      var sigs = Object.keys(KEY_SIGS);
+      ks = Math.random() < MIX_KEY_CHANCE ? KEY_SIGS[sigs[Math.floor(Math.random() * sigs.length)]] : null;
+    }
+    // Key practice: now and then throw in a natural the key would change (C natural in D Major)
+    var nats = item.key && state.naturals && state.naturals[item.key];
+    if (nats && nats.length && Math.random() < NATURAL_CHANCE) n = nats[Math.floor(Math.random() * nats.length)];
+    state.current = n;
     state.answered = false;
     state.pick = { letter: null, acc: "natural", string: null, finger: null };
-    state.keySig = pickKeySig();
+    state.keySig = ks;
     $("staff").innerHTML = staffSVG(state.current, state.keySig);
     $("qLabel").textContent = "Question " + (state.index + 1);
     $("feedback").className = "hidden";
@@ -541,7 +569,7 @@
     if (stringOk) state.right.string++;
     if (fingerOk) state.right.finger++;
     if (allOk) { state.right.all++; state.streak++; state.best = Math.max(state.best, state.streak); }
-    else { state.streak = 0; state.missed[n.id] = n; }
+    else { state.streak = 0; state.missed[n.id + "|" + (state.keySig ? state.keySig.name : "")] = { n: n, ks: state.keySig, key: null }; }
 
     // mark buttons
     ["letterChoices", "accChoices", "stringChoices", "fingerChoices"].forEach(function (id) {
@@ -626,7 +654,9 @@
       var v = pct(b[1], n);
       return '<div class="bar"><span>' + b[0] + '</span><div class="track"><div class="fill" style="width:' + v + '%"></div></div><span>' + v + '%</span></div>';
     }).join("");
-    var missed = Object.keys(s.missed).map(function (k) { return s.missed[k]; }).sort(function (a, b) { return a.midi - b.midi; });
+    var seen = {}, missed = [];
+    Object.keys(s.missed).forEach(function (k) { var m = s.missed[k].n; if (!seen[m.id]) { seen[m.id] = 1; missed.push(m); } });
+    missed.sort(function (a, b) { return a.midi - b.midi; });
     $("resMissedWrap").classList.toggle("hidden", !missed.length);
     $("missedBtn").classList.toggle("hidden", !missed.length);
     $("resMissed").innerHTML = missed.map(function (m) { return "<span>" + missedLabel(m) + "</span>"; }).join("");
@@ -713,7 +743,7 @@
     var allStrings = st.strings.length === inst.strings.length;
     var rows = [
       ["Instrument", inst.name + " (" + CLEF_NAMES[inst.clef] + ")"],
-      ["Notes", SET_LABELS[st.set]],
+      ["Notes", setText(st)],
       ["Sharps & flats", showText(st)],
       ["Strings", st.strings.join(", ") + (allStrings ? "  (all strings)" : "")],
       ["Questions", String(st.count)],
@@ -815,10 +845,20 @@
   $("startBtn").addEventListener("click", function () {
     var st = readSettings();
     if (!st.strings.length) { $("setupWarn").textContent = "Pick at least one string."; return; }
+    if (st.set === "keys" && !st.keys.length) { $("setupWarn").textContent = "Pick at least one key."; return; }
     $("setupWarn").textContent = "";
     beginSettings(st);
   });
   $("nameGoBtn").addEventListener("click", beginNamed);
+  // Ticking a key chooses "Major keys"; the key list fades when another note set is chosen
+  function refreshKeyPicks() {
+    var on = document.querySelector('input[name="set"]:checked').value === "keys";
+    $("keyPicks").classList.toggle("dim", !on);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#keyPicks input"), function (i) {
+    i.addEventListener("change", function () { document.querySelector('input[name="set"][value="keys"]').checked = true; refreshKeyPicks(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="set"]'), function (i) { i.addEventListener("change", refreshKeyPicks); });
   $("nameBackBtn").addEventListener("click", function () { show("setup"); });
   $("studentName").addEventListener("keydown", function (e) {
     if (e.key === "Enter") { e.preventDefault(); beginNamed(); }
