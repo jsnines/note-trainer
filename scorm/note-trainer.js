@@ -617,8 +617,8 @@
     if (ks && ks.letters.indexOf(n.letter) !== -1) {
       var keyName = n.letter + ACC_SIGN[ks.acc];
       keyTxt = n.acc === ks.acc
-        ? "Look at the key signature: it has <b>" + keyName + "</b>, so every " + n.letter + " is " + keyName + "."
-        : "The natural sign (♮) cancels the key signature's <b>" + keyName + "</b>, so this note is " + n.letter + ".";
+        ? "Look at the key signature (" + ks.name + "): it has <b>" + keyName + "</b>, so every " + n.letter + " is " + keyName + "."
+        : "The natural sign (♮) cancels the key signature's <b>" + keyName + "</b> (" + ks.name + "), so this note is " + n.letter + ".";
       keyTxt = '<p style="margin:8px 0 0">🔑 ' + keyTxt + "</p>";
     }
 

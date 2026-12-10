@@ -176,6 +176,7 @@
           <span>Naturals + sharps<small>Adds F♯, C♯, G♯, D♯, written next to the note</small></span></label>
         <label class="opt"><input type="radio" name="set" value="all">
           <span>Everything in first position<small>Naturals, sharps, and flats (B♭, E♭), with a mix of key signatures and sharps/flats next to the note</small></span></label>
+        <p class="hint" style="margin:8px 10px 0">Major keys always show their key signature, and a natural sign (♮) will sometimes cancel it (like C♮ in D Major). With more than one key picked, questions switch between them.</p>
       </div>
       <div>
         <h3>3. Which strings?</h3>
@@ -901,8 +902,8 @@
     if (ks && ks.letters.indexOf(n.letter) !== -1) {
       var keyName = n.letter + ACC_SIGN[ks.acc];
       keyTxt = n.acc === ks.acc
-        ? "Look at the key signature: it has <b>" + keyName + "</b>, so every " + n.letter + " is " + keyName + "."
-        : "The natural sign (♮) cancels the key signature's <b>" + keyName + "</b>, so this note is " + n.letter + ".";
+        ? "Look at the key signature (" + ks.name + "): it has <b>" + keyName + "</b>, so every " + n.letter + " is " + keyName + "."
+        : "The natural sign (♮) cancels the key signature's <b>" + keyName + "</b> (" + ks.name + "), so this note is " + n.letter + ".";
       keyTxt = '<p style="margin:8px 0 0">🔑 ' + keyTxt + "</p>";
     }
 
